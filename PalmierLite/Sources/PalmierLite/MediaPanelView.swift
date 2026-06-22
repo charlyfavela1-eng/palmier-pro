@@ -1,13 +1,13 @@
+import AppKit
 import SwiftUI
 
 struct MediaPanelView: View {
-    @ObservedObject var project: VideoProject
-    @Binding var showImporter: Bool
+    @EnvironmentObject var project: VideoProject
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().background(Theme.border)
+            Divider()
             if project.clips.isEmpty {
                 emptyState
             } else {
@@ -23,13 +23,12 @@ struct MediaPanelView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(Theme.secondary)
             Spacer()
-            Button { showImporter = true } label: {
+            Button(action: openFilePicker) {
                 Image(systemName: "plus")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(Theme.secondary)
             }
             .buttonStyle(.plain)
-            .help("Import media")
         }
         .padding(.horizontal, Theme.Sp.md)
         .padding(.vertical, Theme.Sp.sm)
@@ -43,10 +42,15 @@ struct MediaPanelView: View {
             Text("No media")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(Theme.muted)
-            Button("Import Files") { showImporter = true }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .controlSize(.small)
+            Button(action: openFilePicker) {
+                Text("Import Files")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, Theme.Sp.md)
+                    .padding(.vertical, Theme.Sp.xs)
+                    .background(RoundedRectangle(cornerRadius: Theme.R.sm).fill(Theme.accent))
+            }
+            .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(Theme.Sp.xl)
@@ -67,6 +71,16 @@ struct MediaPanelView: View {
         .listStyle(.sidebar)
         .background(Theme.surface)
     }
+
+    private func openFilePicker() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowedFileTypes = ["mov", "mp4", "m4v", "avi", "mkv", "mts", "m2ts"]
+        panel.title = "Import Media"
+        if panel.runModal() == .OK { project.add(urls: panel.urls) }
+    }
 }
 
 private struct ClipRow: View {
@@ -78,11 +92,11 @@ private struct ClipRow: View {
             RoundedRectangle(cornerRadius: Theme.R.xs)
                 .fill(Theme.raised)
                 .frame(width: 36, height: 24)
-                .overlay {
+                .overlay(
                     Image(systemName: "film")
                         .font(.system(size: 10))
                         .foregroundColor(Theme.muted)
-                }
+                )
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(clip.name)

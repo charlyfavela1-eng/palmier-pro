@@ -1,59 +1,96 @@
+import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ContentView: View {
-    @StateObject private var project = VideoProject()
-    @State private var showImporter = false
+    @EnvironmentObject var project: VideoProject
     @State private var showExport = false
 
     var body: some View {
-        HSplitView {
-            MediaPanelView(project: project, showImporter: $showImporter)
-                .frame(minWidth: 180, idealWidth: 220, maxWidth: 280)
+        VStack(spacing: 0) {
+            toolbarBar
+            Divider()
+            HSplitView {
+                MediaPanelView()
+                    .frame(minWidth: 180, idealWidth: 220, maxWidth: 280)
 
-            VStack(spacing: 0) {
-                PlayerView(player: project.player)
-                    .background(Color.black)
+                VStack(spacing: 0) {
+                    PlayerView()
+                        .background(Color.black)
 
-                Divider()
-                    .background(Theme.border)
+                    Divider()
 
-                TimelineView(project: project)
-                    .frame(height: 148)
-                    .background(Theme.background)
+                    TimelineView()
+                        .frame(height: 148)
+                        .background(Theme.background)
+                }
             }
         }
         .background(Theme.background)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showExport = true
-                } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
-                }
-                .disabled(project.clips.isEmpty)
-                .help("Export timeline as MP4")
-            }
-            ToolbarItem {
-                Button {
-                    showImporter = true
-                } label: {
-                    Label("Import", systemImage: "plus")
-                }
-                .help("Import video files")
-            }
-        }
-        .fileImporter(
-            isPresented: $showImporter,
-            allowedContentTypes: [.movie, .mpeg4Movie, .quickTimeMovie, .video],
-            allowsMultipleSelection: true
-        ) { result in
-            if let urls = try? result.get() {
-                project.add(urls: urls)
-            }
-        }
         .sheet(isPresented: $showExport) {
-            ExportView(project: project, isPresented: $showExport)
+            ExportView(isPresented: $showExport)
+                .environmentObject(project)
+        }
+    }
+
+    private var toolbarBar: some View {
+        HStack(spacing: Theme.Sp.md) {
+            Button(action: openFilePicker) {
+                HStack(spacing: Theme.Sp.xs) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("Import")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundColor(Theme.primary)
+                .padding(.horizontal, Theme.Sp.md)
+                .padding(.vertical, Theme.Sp.xs)
+                .background(
+                    RoundedRectangle(cornerRadius: Theme.R.sm)
+                        .fill(Theme.raised)
+                )
+            }
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            Text("Palmier Lite")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Theme.muted)
+
+            Spacer()
+
+            Button(action: { showExport = true }) {
+                HStack(spacing: Theme.Sp.xs) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("Export")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundColor(project.clips.isEmpty ? Theme.muted : Theme.primary)
+                .padding(.horizontal, Theme.Sp.md)
+                .padding(.vertical, Theme.Sp.xs)
+                .background(
+                    RoundedRectangle(cornerRadius: Theme.R.sm)
+                        .fill(project.clips.isEmpty ? Theme.raised.opacity(0.5) : Theme.raised)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(project.clips.isEmpty)
+        }
+        .padding(.horizontal, Theme.Sp.md)
+        .padding(.vertical, Theme.Sp.sm)
+        .background(Theme.surface)
+    }
+
+    private func openFilePicker() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowedFileTypes = ["mov", "mp4", "m4v", "avi", "mkv", "mts", "m2ts"]
+        panel.title = "Import Media"
+        if panel.runModal() == .OK {
+            project.add(urls: panel.urls)
         }
     }
 }

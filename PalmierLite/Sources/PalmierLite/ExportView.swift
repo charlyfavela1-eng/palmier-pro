@@ -2,18 +2,18 @@ import AppKit
 import SwiftUI
 
 struct ExportView: View {
-    @ObservedObject var project: VideoProject
+    @EnvironmentObject var project: VideoProject
     @Binding var isPresented: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             titleBar
-            Divider().background(Theme.border)
-            info
+            Divider()
+            infoSection
             if project.isExporting { progressSection }
             if let err = project.exportError { errorSection(err) }
             if project.exportDone && !project.isExporting { successSection }
-            Divider().background(Theme.border)
+            Divider()
             footer
         }
         .frame(width: 360)
@@ -30,13 +30,13 @@ struct ExportView: View {
         .padding(Theme.Sp.xl)
     }
 
-    private var info: some View {
+    private var infoSection: some View {
         VStack(spacing: 0) {
-            row("Clips", "\(project.clips.count)")
-            Divider().background(Theme.border)
-            row("Format", "MP4 · H.264")
-            Divider().background(Theme.border)
-            row("Quality", "Highest")
+            infoRow("Clips", "\(project.clips.count)")
+            Divider()
+            infoRow("Format", "MP4 · H.264")
+            Divider()
+            infoRow("Quality", "Highest")
         }
         .padding(.vertical, Theme.Sp.sm)
     }
@@ -53,8 +53,7 @@ struct ExportView: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(Theme.accent)
             }
-            ProgressView(value: project.exportProgress)
-                .tint(Theme.accent)
+            ProgressBar(value: project.exportProgress)
         }
         .padding(.horizontal, Theme.Sp.xl)
         .padding(.vertical, Theme.Sp.md)
@@ -88,18 +87,28 @@ struct ExportView: View {
     private var footer: some View {
         HStack {
             Button("Cancel") { isPresented = false }
-                .keyboardShortcut(.cancelAction)
+                .buttonStyle(.plain)
+                .foregroundColor(Theme.secondary)
             Spacer()
-            Button("Export…") { pickDestination() }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .disabled(project.isExporting || project.clips.isEmpty)
-                .keyboardShortcut(.defaultAction)
+            Button(action: pickAndExport) {
+                Text("Export…")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, Theme.Sp.md)
+                    .padding(.vertical, Theme.Sp.xs)
+                    .background(
+                        RoundedRectangle(cornerRadius: Theme.R.sm)
+                            .fill(project.isExporting || project.clips.isEmpty
+                                  ? Theme.accent.opacity(0.4) : Theme.accent)
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(project.isExporting || project.clips.isEmpty)
         }
         .padding(Theme.Sp.xl)
     }
 
-    private func row(_ label: String, _ value: String) -> some View {
+    private func infoRow(_ label: String, _ value: String) -> some View {
         HStack {
             Text(label)
                 .font(.system(size: 11))
@@ -113,12 +122,29 @@ struct ExportView: View {
         .padding(.vertical, Theme.Sp.sm)
     }
 
-    private func pickDestination() {
+    private func pickAndExport() {
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.mpeg4Movie]
+        panel.allowedFileTypes = ["mp4"]
         panel.nameFieldStringValue = "export.mp4"
         panel.title = "Export Video"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         project.export(to: url)
+    }
+}
+
+// Custom progress bar — ProgressView requires macOS 11+.
+private struct ProgressBar: View {
+    let value: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.1))
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Theme.accent)
+                    .frame(width: geo.size.width * CGFloat(max(0, min(1, value))))
+            }
+        }
+        .frame(height: 4)
     }
 }

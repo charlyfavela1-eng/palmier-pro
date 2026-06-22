@@ -1,12 +1,12 @@
 import SwiftUI
 
 struct TimelineView: View {
-    @ObservedObject var project: VideoProject
+    @EnvironmentObject var project: VideoProject
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().background(Theme.border)
+            Divider()
             track
         }
     }
@@ -18,7 +18,7 @@ struct TimelineView: View {
                 .foregroundColor(Theme.muted)
             Spacer()
             if !project.clips.isEmpty {
-                Text(totalDurationLabel)
+                Text(totalLabel)
                     .font(.system(size: 10))
                     .foregroundColor(Theme.muted)
             }
@@ -31,7 +31,10 @@ struct TimelineView: View {
         ScrollView(.horizontal, showsIndicators: true) {
             HStack(alignment: .top, spacing: 2) {
                 if project.clips.isEmpty {
-                    emptyState
+                    Text("Import clips to build your timeline")
+                        .font(.system(size: 11))
+                        .foregroundColor(Theme.muted)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ForEach(project.clips) { clip in
                         ClipCell(clip: clip, isSelected: clip.id == project.selectedID)
@@ -44,16 +47,8 @@ struct TimelineView: View {
         }
     }
 
-    private var emptyState: some View {
-        Text("Import clips to build your timeline")
-            .font(.system(size: 11))
-            .foregroundColor(Theme.muted)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var totalDurationLabel: String {
-        let total = project.clips.reduce(0) { $0 + $1.duration }
-        let t = max(0, Int(total))
+    private var totalLabel: String {
+        let t = max(0, Int(project.clips.reduce(0) { $0 + $1.duration }))
         return String(format: "Total %d:%02d", t / 60, t % 60)
     }
 }
@@ -61,10 +56,6 @@ struct TimelineView: View {
 private struct ClipCell: View {
     let clip: VideoClip
     let isSelected: Bool
-
-    private var cellWidth: CGFloat {
-        max(72, CGFloat(clip.duration) * 18)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Sp.xxs) {
@@ -79,7 +70,7 @@ private struct ClipCell: View {
         }
         .padding(.horizontal, Theme.Sp.sm)
         .padding(.vertical, Theme.Sp.xs)
-        .frame(width: cellWidth, height: 72, alignment: .topLeading)
+        .frame(width: max(72, CGFloat(clip.duration) * 18), height: 72, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: Theme.R.sm)
                 .fill(isSelected ? Theme.accent.opacity(0.25) : Theme.raised)

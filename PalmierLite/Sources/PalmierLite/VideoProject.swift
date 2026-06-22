@@ -32,7 +32,7 @@ class VideoProject: ObservableObject {
         for url in urls {
             let clip = VideoClip(url: url, name: url.deletingPathExtension().lastPathComponent)
             clips.append(clip)
-            loadDuration(for: clip)
+            fetchDuration(for: clip)
             if selectedID == nil { select(clip) }
         }
     }
@@ -63,28 +63,14 @@ class VideoProject: ObservableObject {
         exportDone = false
 
         let snapshot = clips
-        Task.detached(priority: .userInitiated) { [weak self] in
-            do {
-                try await VideoProject.buildAndExport(clips: snapshot, to: outputURL) { p in
-                    DispatchQueue.main.async { self?.exportProgress = p }
-                }
-                DispatchQueue.main.async {
-                    self?.exportProgress = 1
-                    self?.isExporting = false
-                    self?.exportDone = true
-                }
-            } catch {
-                DispatchQueue.main.async {
-                    self?.exportError = error.localizedDescription
-                    self?.isExporting = false
-                }
-            }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            self?.runExport(clips: snapshot, to: outputURL)
         }
     }
 
     // MARK: – Private
 
-    private func loadDuration(for clip: VideoClip) {
+    private func fetchDuration(for clip: VideoClip) {
         let asset = AVURLAsset(url: clip.url)
         asset.loadValuesAsynchronously(forKeys: ["duration"]) { [weak self] in
             guard asset.statusOfValue(forKey: "duration", error: nil) == .loaded else { return }
@@ -97,80 +83,67 @@ class VideoProject: ObservableObject {
         }
     }
 
-    private static func buildAndExport(
-        clips: [VideoClip],
-        to outputURL: URL,
-        onProgress: @escaping (Double) -> Void
-    ) async throws {
+    private func runExport(clips: [VideoClip], to outputURL: URL) {
         let composition = AVMutableComposition()
         guard
-            let videoTrack = composition.addMutableTrack(
+            let vTrack = composition.addMutableTrack(
                 withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
-            let audioTrack = composition.addMutableTrack(
+            let aTrack = composition.addMutableTrack(
                 withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-        else { throw ExportError.compositionFailed }
+        else { return fail("Could not create composition") }
 
         var cursor = CMTime.zero
         for clip in clips {
             let asset = AVURLAsset(url: clip.url)
-            let duration = try await loadDuration(of: asset)
-            let range = CMTimeRange(start: .zero, duration: duration)
-            if let v = asset.tracks(withMediaType: .video).first {
-                try videoTrack.insertTimeRange(range, of: v, at: cursor)
+            let sem = DispatchSemaphore(value: 0)
+            asset.loadValuesAsynchronously(forKeys: ["duration", "tracks"]) {
+                defer { sem.signal() }
+                guard asset.statusOfValue(forKey: "duration", error: nil) == .loaded else { return }
+                let duration = asset.duration
+                let range = CMTimeRange(start: .zero, duration: duration)
+                if let v = asset.tracks(withMediaType: .video).first {
+                    try? vTrack.insertTimeRange(range, of: v, at: cursor)
+                }
+                if let a = asset.tracks(withMediaType: .audio).first {
+                    try? aTrack.insertTimeRange(range, of: a, at: cursor)
+                }
+                cursor = CMTimeAdd(cursor, duration)
             }
-            if let a = asset.tracks(withMediaType: .audio).first {
-                try? audioTrack.insertTimeRange(range, of: a, at: cursor)
-            }
-            cursor = CMTimeAdd(cursor, duration)
+            sem.wait()
         }
 
         try? FileManager.default.removeItem(at: outputURL)
 
         guard let session = AVAssetExportSession(
             asset: composition, presetName: AVAssetExportPresetHighestQuality
-        ) else { throw ExportError.sessionFailed }
+        ) else { return fail("Could not create export session") }
+
         session.outputURL = outputURL
         session.outputFileType = .mp4
 
-        let pollTask = Task {
-            while !Task.isCancelled {
-                onProgress(Double(session.progress))
-                try? await Task.sleep(nanoseconds: 100_000_000)
+        let exportSem = DispatchSemaphore(value: 0)
+        session.exportAsynchronously { exportSem.signal() }
+
+        while exportSem.wait(timeout: .now() + .milliseconds(100)) == .timedOut {
+            let p = Double(session.progress)
+            DispatchQueue.main.async { [weak self] in self?.exportProgress = p }
+        }
+
+        DispatchQueue.main.async { [weak self] in
+            if session.status == .completed {
+                self?.exportProgress = 1
+                self?.exportDone = true
+            } else {
+                self?.exportError = session.error?.localizedDescription ?? "Export failed"
             }
-        }
-
-        await withCheckedContinuation { cont in
-            session.exportAsynchronously { cont.resume() }
-        }
-        pollTask.cancel()
-
-        if session.status != .completed {
-            throw session.error ?? ExportError.exportFailed
+            self?.isExporting = false
         }
     }
 
-    private static func loadDuration(of asset: AVURLAsset) async throws -> CMTime {
-        try await withCheckedThrowingContinuation { cont in
-            asset.loadValuesAsynchronously(forKeys: ["duration", "tracks"]) {
-                var err: NSError?
-                if asset.statusOfValue(forKey: "duration", error: &err) == .loaded {
-                    cont.resume(returning: asset.duration)
-                } else {
-                    cont.resume(throwing: err ?? ExportError.assetLoadFailed)
-                }
-            }
-        }
-    }
-
-    enum ExportError: LocalizedError {
-        case compositionFailed, sessionFailed, exportFailed, assetLoadFailed
-        var errorDescription: String? {
-            switch self {
-            case .compositionFailed: return "Could not create video composition"
-            case .sessionFailed:     return "Could not create export session"
-            case .exportFailed:      return "Export failed"
-            case .assetLoadFailed:   return "Could not load video asset"
-            }
+    private func fail(_ message: String) {
+        DispatchQueue.main.async { [weak self] in
+            self?.exportError = message
+            self?.isExporting = false
         }
     }
 }
