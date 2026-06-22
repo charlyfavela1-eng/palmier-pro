@@ -85,7 +85,7 @@ struct HomeView: View {
             .padding(.horizontal, AppTheme.Spacing.xlXxl)
             .padding(.bottom, AppTheme.Spacing.xlXxl)
         }
-        .scrollEdgeEffectStyle(.soft, for: .top)
+        .scrollSoftEdgeEffect(for: .top)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

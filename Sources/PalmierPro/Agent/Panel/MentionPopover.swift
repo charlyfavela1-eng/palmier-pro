@@ -50,7 +50,7 @@ struct MentionPopover: View {
                 .frame(height: 280)
         }
         .frame(width: 260)
-        .glassEffect(.clear, in: .rect(cornerRadius: AppTheme.Radius.md))
+        .clearGlassRectEffect(cornerRadius: AppTheme.Radius.md)
     }
 
     @ViewBuilder
@@ -71,7 +71,7 @@ struct MentionPopover: View {
                                 .onTapGesture { onPick(asset) }
                                 .onHover { hovering in if hovering { highlightedIndex = index } }
                                 .id(asset.id)
-                                .onScrollVisibilityChange(threshold: 0.95) { visible in
+                                .onScrollVisibilityChangeCompat(threshold: 0.95) { visible in
                                     if visible {
                                         visibleIDs.insert(asset.id)
                                     } else {

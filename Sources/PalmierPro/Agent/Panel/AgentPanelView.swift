@@ -61,7 +61,7 @@ struct AgentPanelView: View {
     }
 
     private var floatingTabBar: some View {
-        GlassEffectContainer {
+        GlassContainer {
             HStack(spacing: AppTheme.Spacing.xs) {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -88,7 +88,7 @@ struct AgentPanelView: View {
             .padding(.horizontal, AppTheme.Spacing.sm)
             .frame(maxWidth: .infinity)
             .frame(height: Layout.panelHeaderHeight)
-            .glassEffect(.regular, in: Rectangle())
+            .glassRectangleEffect()
             .overlay(alignment: .bottom) {
                 Rectangle()
                     .fill(AppTheme.Border.subtleColor)
@@ -217,7 +217,7 @@ struct AgentPanelView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.never)
-            .scrollEdgeEffectStyle(.soft, for: .bottom)
+            .scrollSoftEdgeEffect(for: .bottom)
             .onScrollGeometryChange(for: Bool.self) { geo in
                 let distance = geo.contentSize.height - geo.contentOffset.y - geo.containerSize.height
                 return distance > 80
@@ -245,7 +245,7 @@ struct AgentPanelView: View {
                 .font(.system(size: AppTheme.FontSize.smMd, weight: .semibold))
                 .foregroundStyle(AppTheme.Text.secondaryColor)
                 .frame(width: AppTheme.IconSize.lgXl, height: AppTheme.IconSize.lgXl)
-                .glassEffect(.regular, in: .circle)
+                .glassCircleEffect()
         }
         .buttonStyle(.plain)
         .focusable(false)

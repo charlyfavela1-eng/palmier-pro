@@ -143,7 +143,7 @@ item = f"""        <item>
             <pubDate>{d}</pubDate>
             <sparkle:version>{b}</sparkle:version>
             <sparkle:shortVersionString>{v}</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
             <enclosure
                 url="{url}"
                 length="{l}"
